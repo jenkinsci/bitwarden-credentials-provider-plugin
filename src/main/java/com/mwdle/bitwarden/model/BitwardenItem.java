@@ -3,10 +3,10 @@ package com.mwdle.bitwarden.model;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.NonNull;
 import hudson.util.Secret;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * A concrete Bitwarden item, including secrets, deserialized from {@code bw get item}.
