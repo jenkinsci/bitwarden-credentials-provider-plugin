@@ -5,13 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Verifies that the JSON emitted by the Bitwarden CLI deserializes into the plugin's model classes, including the
@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("Model deserialization")
 class ModelDeserializationTest {
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Nested
     @DisplayName("BitwardenItem")
@@ -105,6 +105,32 @@ class ModelDeserializationTest {
             assertNull(item.notes);
             assertNull(item.login);
             assertNull(item.sshKey);
+        }
+
+        @ParameterizedTest
+        @CsvSource(
+                delimiter = '|',
+                value = {"123 | 123", "true | true", "\"\" | ''"})
+        @DisplayName("preserves string coercion and empty strings for Secret fields")
+        void deserializesScalarNotes(String notesJson, String expected) {
+            String json = """
+                    {"id": "id", "name": "name", "type": 2, "notes": %s}
+                    """.formatted(notesJson);
+
+            BitwardenItem item = mapper.readValue(json, BitwardenItem.class);
+
+            assertNotNull(item.notes);
+            assertEquals(expected, item.notes.getPlainText());
+        }
+
+        @Test
+        @DisplayName("leaves explicit null Secret fields null")
+        void deserializesNullNotes() {
+            String json = """
+                    {"id": "id", "name": "name", "type": 2, "notes": null}
+                    """;
+
+            assertNull(mapper.readValue(json, BitwardenItem.class).notes);
         }
 
         @Test
