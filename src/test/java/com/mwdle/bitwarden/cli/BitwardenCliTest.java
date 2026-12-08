@@ -1,6 +1,8 @@
 package com.mwdle.bitwarden.cli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,10 +13,12 @@ import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import com.mwdle.bitwarden.model.BitwardenItemType;
 import hudson.Launcher;
 import hudson.Proc;
 import hudson.model.TaskListener;
 import hudson.util.ArgumentListBuilder;
+import hudson.util.Secret;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -29,12 +33,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
+import tools.jackson.core.JacksonException;
 
 /**
  * Verifies the shared command-execution contract of {@link BitwardenCli}: successful output is returned stripped, a
  * non-zero exit surfaces the stderr in an {@link IOException}, and the isolated CLI data directory is always exported.
- * A single representative command ({@code version()}) exercises the private {@code executeCommand} helper; per-command
- * behavior is validated by the model and integration tests rather than duplicated here.
+ * Also verifies that the JSON-producing commands preserve their parsing and exception contracts.
  */
 @DisplayName("BitwardenCli command execution")
 class BitwardenCliTest {
@@ -150,5 +154,45 @@ class BitwardenCliTest {
         String result = BitwardenCli.version();
 
         assertEquals("2026.7.0", result);
+    }
+
+    @Test
+    @DisplayName("preserves metadata list parsing and Jackson 2 trailing-token behavior")
+    void readsMetadataList() throws Exception {
+        stdout = """
+                [{"id": "item-id", "name": "an item", "type": 1, "extra": true}]
+                {}
+                """;
+
+        var items = BitwardenCli.listItemsMetadata(Secret.fromString("test-session"));
+
+        assertEquals(1, items.size());
+        assertEquals("item-id", items.get(0).id);
+        assertEquals(BitwardenItemType.LOGIN, items.get(0).type);
+    }
+
+    @Test
+    @DisplayName("reports malformed metadata JSON as an IOException")
+    void wrapsMetadataParseFailure() {
+        stdout = "[{";
+
+        IOException exception = assertThrows(
+                IOException.class, () -> BitwardenCli.listItemsMetadata(Secret.fromString("test-session")));
+
+        assertInstanceOf(JacksonException.class, exception.getCause());
+    }
+
+    @Test
+    @DisplayName("reports malformed item JSON as an IOException without including the JSON source")
+    void wrapsItemParseFailureWithoutSource() {
+        stdout = """
+                {"id": "item-id", "name": "an item", "type": 2, "notes": "example-source-marker", }
+                """;
+
+        IOException exception = assertThrows(
+                IOException.class, () -> BitwardenCli.getItem(Secret.fromString("test-session"), "item-id"));
+
+        JacksonException cause = assertInstanceOf(JacksonException.class, exception.getCause());
+        assertFalse(cause.getMessage().contains("example-source-marker"));
     }
 }
