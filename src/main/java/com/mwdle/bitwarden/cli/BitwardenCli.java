@@ -22,7 +22,6 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jenkinsci.plugins.plaincredentials.StringCredentials;
 import tools.jackson.core.JacksonException;
-import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,10 +33,7 @@ public final class BitwardenCli {
 
     private static final Logger LOGGER = Logger.getLogger(BitwardenCli.class.getName());
 
-    // Keep the Jackson 2 parsing defaults and omit the JSON source from parsing exceptions.
-    private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builderWithJackson2Defaults()
-            .disable(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)
-            .build();
+    private static final ObjectMapper OBJECT_MAPPER = new JsonMapper();
     private static final String ENV_BW_SESSION = "BW_SESSION";
 
     private BitwardenCli() {
@@ -134,7 +130,7 @@ public final class BitwardenCli {
             LOGGER.log(Level.FINE, "Fetched metadata for {0} items", metadataList.size());
             return metadataList;
         } catch (JacksonException e) {
-            throw new IOException("Failed to parse Bitwarden item metadata", e);
+            throw new IOException(e);
         }
     }
 
@@ -157,7 +153,7 @@ public final class BitwardenCli {
         try {
             return OBJECT_MAPPER.readValue(json, BitwardenItem.class);
         } catch (JacksonException e) {
-            throw new IOException("Failed to parse Bitwarden item", e);
+            throw new IOException(e);
         }
     }
 
