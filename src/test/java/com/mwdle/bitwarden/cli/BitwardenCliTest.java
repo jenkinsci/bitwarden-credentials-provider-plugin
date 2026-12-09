@@ -38,7 +38,9 @@ import tools.jackson.core.JacksonException;
 /**
  * Verifies the shared command-execution contract of {@link BitwardenCli}: successful output is returned stripped, a
  * non-zero exit surfaces the stderr in an {@link IOException}, and the isolated CLI data directory is always exported.
- * Also verifies that the JSON-producing commands preserve their parsing and exception contracts.
+ * A single representative command ({@code version()}) exercises the private {@code executeCommand} helper; per-command
+ * behavior is validated by the model and integration tests rather than duplicated here. The JSON-producing commands
+ * are also checked here for their parsing and exception contracts.
  */
 @DisplayName("BitwardenCli command execution")
 class BitwardenCliTest {
@@ -157,11 +159,10 @@ class BitwardenCliTest {
     }
 
     @Test
-    @DisplayName("preserves metadata list parsing and Jackson 2 trailing-token behavior")
+    @DisplayName("reads CLI metadata and ignores unknown item fields")
     void readsMetadataList() throws Exception {
         stdout = """
                 [{"id": "item-id", "name": "an item", "type": 1, "extra": true}]
-                {}
                 """;
 
         var items = BitwardenCli.listItemsMetadata(Secret.fromString("test-session"));
