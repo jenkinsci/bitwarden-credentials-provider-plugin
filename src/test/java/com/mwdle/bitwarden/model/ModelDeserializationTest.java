@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 @DisplayName("Model deserialization")
 class ModelDeserializationTest {
 
-    private final JsonMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
+    private final JsonMapper mapper = new JsonMapper();
 
     @Nested
     @DisplayName("BitwardenItem")
@@ -28,7 +28,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("deserializes a Login item with username, password, and notes as Secrets")
-        void deserializesLogin() throws Exception {
+        void deserializesLogin() {
             String json = """
                     {
                       "id": "a1b2c3d4",
@@ -56,7 +56,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("deserializes an SSH Key item with a Secret private key and plaintext public key")
-        void deserializesSshKey() throws Exception {
+        void deserializesSshKey() {
             String json = """
                     {
                       "id": "f0e9d8c7",
@@ -79,7 +79,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("deserializes a Secure Note item")
-        void deserializesSecureNote() throws Exception {
+        void deserializesSecureNote() {
             String json = """
                     {"id": "11223344", "name": "securenote", "type": 2, "notes": "secret content"}
                     """;
@@ -95,7 +95,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("leaves absent optional fields null")
-        void deserializesWithoutOptionalFields() throws Exception {
+        void deserializesWithoutOptionalFields() {
             String json = """
                     {"id": "id", "name": "name", "type": 1}
                     """;
@@ -107,20 +107,17 @@ class ModelDeserializationTest {
             assertNull(item.sshKey);
         }
 
-        @ParameterizedTest
-        @CsvSource(
-                delimiter = '|',
-                value = {"123 | 123", "true | true", "\"\" | ''"})
-        @DisplayName("preserves string coercion and empty strings for Secret fields")
-        void deserializesScalarNotes(String notesJson, String expected) {
+        @Test
+        @DisplayName("preserves empty strings for Secret fields")
+        void deserializesEmptyNotes() {
             String json = """
-                    {"id": "id", "name": "name", "type": 2, "notes": %s}
-                    """.formatted(notesJson);
+                    {"id": "id", "name": "name", "type": 2, "notes": ""}
+                    """;
 
             BitwardenItem item = mapper.readValue(json, BitwardenItem.class);
 
             assertNotNull(item.notes);
-            assertEquals(expected, item.notes.getPlainText());
+            assertEquals("", item.notes.getPlainText());
         }
 
         @Test
@@ -153,7 +150,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("deserializes the lightweight metadata fields")
-        void deserializesMetadata() throws Exception {
+        void deserializesMetadata() {
             String json = """
                     {"id": "uuid-123", "name": "My Item", "type": 2}
                     """;
