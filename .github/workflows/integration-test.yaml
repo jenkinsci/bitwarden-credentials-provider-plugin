@@ -1,17 +1,23 @@
 name: Integration Test
 
-on:
-  pull_request:
-  workflow_dispatch:
+on: [pull_request, pull_request_target, workflow_dispatch]
+
+permissions:
+  contents: read
 
 jobs:
   integration-test:
+    environment: ${{ case(github.event_name == 'pull_request_target', 'fork-integration-test', '') }}
+    if: (github.event_name == 'pull_request_target') == (github.event.pull_request.head.repo.fork || false)
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ case(github.event_name == 'pull_request_target', github.event.pull_request.head.sha, '') }}
+          allow-unsafe-pr-checkout: true
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '17'
