@@ -1,10 +1,6 @@
 package com.mwdle.bitwarden.cli;
 
 import com.cloudbees.plugins.credentials.common.StandardUsernamePasswordCredentials;
-import com.fasterxml.jackson.core.StreamReadFeature;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.mwdle.bitwarden.model.BitwardenItem;
 import com.mwdle.bitwarden.model.BitwardenItemMetadata;
 import edu.umd.cs.findbugs.annotations.NonNull;
@@ -25,6 +21,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jenkinsci.plugins.plaincredentials.StringCredentials;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A utility for executing Bitwarden CLI commands.
@@ -33,10 +33,7 @@ public final class BitwardenCli {
 
     private static final Logger LOGGER = Logger.getLogger(BitwardenCli.class.getName());
 
-    // Disable JSON source inclusion to prevent parsing exceptions from leaking sensitive data into Jenkins logs
-    private static final ObjectMapper OBJECT_MAPPER = JsonMapper.builder()
-            .disable(StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION)
-            .build();
+    private static final ObjectMapper OBJECT_MAPPER = new JsonMapper();
     private static final String ENV_BW_SESSION = "BW_SESSION";
 
     private BitwardenCli() {
@@ -128,9 +125,13 @@ public final class BitwardenCli {
         LOGGER.fine("Fetching list of Bitwarden item metadata from the vault");
         Map<String, String> env = Map.of(ENV_BW_SESSION, Secret.toString(sessionKey));
         String json = executeCommand(bitwardenCommand("list", "items"), env);
-        List<BitwardenItemMetadata> metadataList = OBJECT_MAPPER.readValue(json, new TypeReference<>() {});
-        LOGGER.log(Level.FINE, "Fetched metadata for {0} items", metadataList.size());
-        return metadataList;
+        try {
+            List<BitwardenItemMetadata> metadataList = OBJECT_MAPPER.readValue(json, new TypeReference<>() {});
+            LOGGER.log(Level.FINE, "Fetched metadata for {0} items", metadataList.size());
+            return metadataList;
+        } catch (JacksonException e) {
+            throw new IOException(e);
+        }
     }
 
     /**
@@ -149,7 +150,11 @@ public final class BitwardenCli {
         Map<String, String> env = Map.of(ENV_BW_SESSION, Secret.toString(sessionKey));
         String json = executeCommand(bitwardenCommand("get", "item", itemId), env);
         LOGGER.log(Level.FINE, "Fetched single vault item: {0}", itemId);
-        return OBJECT_MAPPER.readValue(json, BitwardenItem.class);
+        try {
+            return OBJECT_MAPPER.readValue(json, BitwardenItem.class);
+        } catch (JacksonException e) {
+            throw new IOException(e);
+        }
     }
 
     /**

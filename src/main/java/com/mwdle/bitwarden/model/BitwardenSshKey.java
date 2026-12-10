@@ -1,9 +1,9 @@
 package com.mwdle.bitwarden.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import edu.umd.cs.findbugs.annotations.CheckForNull;
 import hudson.util.Secret;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * The SSH key data (private and public keys) of a Bitwarden item.

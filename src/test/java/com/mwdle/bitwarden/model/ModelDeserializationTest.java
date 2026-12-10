@@ -5,13 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Verifies that the JSON emitted by the Bitwarden CLI deserializes into the plugin's model classes, including the
@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @DisplayName("Model deserialization")
 class ModelDeserializationTest {
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final JsonMapper mapper = new JsonMapper();
 
     @Nested
     @DisplayName("BitwardenItem")
@@ -28,7 +28,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("deserializes a Login item with username, password, and notes as Secrets")
-        void deserializesLogin() throws Exception {
+        void deserializesLogin() {
             String json = """
                     {
                       "id": "a1b2c3d4",
@@ -56,7 +56,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("deserializes an SSH Key item with a Secret private key and plaintext public key")
-        void deserializesSshKey() throws Exception {
+        void deserializesSshKey() {
             String json = """
                     {
                       "id": "f0e9d8c7",
@@ -79,7 +79,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("deserializes a Secure Note item")
-        void deserializesSecureNote() throws Exception {
+        void deserializesSecureNote() {
             String json = """
                     {"id": "11223344", "name": "securenote", "type": 2, "notes": "secret content"}
                     """;
@@ -95,7 +95,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("leaves absent optional fields null")
-        void deserializesWithoutOptionalFields() throws Exception {
+        void deserializesWithoutOptionalFields() {
             String json = """
                     {"id": "id", "name": "name", "type": 1}
                     """;
@@ -105,6 +105,29 @@ class ModelDeserializationTest {
             assertNull(item.notes);
             assertNull(item.login);
             assertNull(item.sshKey);
+        }
+
+        @Test
+        @DisplayName("preserves empty strings for Secret fields")
+        void deserializesEmptyNotes() {
+            String json = """
+                    {"id": "id", "name": "name", "type": 2, "notes": ""}
+                    """;
+
+            BitwardenItem item = mapper.readValue(json, BitwardenItem.class);
+
+            assertNotNull(item.notes);
+            assertEquals("", item.notes.getPlainText());
+        }
+
+        @Test
+        @DisplayName("leaves explicit null Secret fields null")
+        void deserializesNullNotes() {
+            String json = """
+                    {"id": "id", "name": "name", "type": 2, "notes": null}
+                    """;
+
+            assertNull(mapper.readValue(json, BitwardenItem.class).notes);
         }
 
         @Test
@@ -127,7 +150,7 @@ class ModelDeserializationTest {
 
         @Test
         @DisplayName("deserializes the lightweight metadata fields")
-        void deserializesMetadata() throws Exception {
+        void deserializesMetadata() {
             String json = """
                     {"id": "uuid-123", "name": "My Item", "type": 2}
                     """;
